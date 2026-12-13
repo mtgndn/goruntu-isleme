@@ -26,7 +26,7 @@ st.set_page_config(page_title="PixelLab", page_icon="▣", layout="wide", initia
 
 
 def init_state() -> None:
-    defaults = {"original_image": None, "processed_image": None, "image_metadata": {}, "selected_operation": "Grayscale (Gri Tonlama)", "processing_time": 0.0, "operation_history": [], "source_name": "", "morphology_compare": False}
+    defaults = {"original_image": None, "processed_image": None, "image_metadata": {}, "selected_operation": "Grayscale (Gri Tonlama)", "processing_time": 0.0, "operation_history": [], "source_name": "", "source_signature": "", "morphology_compare": False}
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
 
@@ -168,13 +168,17 @@ def main() -> None:
         names = list(sample_images())
         selected = st.selectbox("veya sentetik örnek seçin", ["Seçin..."] + names)
         if upload is not None:
-            try:
-                set_image(decode_uploaded_image(upload.getvalue(), upload.name), upload.name)
-                st.success("Görüntü belleğe yüklendi.")
-            except ValueError as exc:
-                st.error(str(exc))
+            upload_signature = f"upload:{upload.name}:{upload.size}"
+            if st.session_state.source_signature != upload_signature:
+                try:
+                    set_image(decode_uploaded_image(upload.getvalue(), upload.name), upload.name)
+                    st.session_state.source_signature = upload_signature
+                    st.success("Görüntü belleğe yüklendi.")
+                except ValueError as exc:
+                    st.error(str(exc))
         elif selected != "Seçin..." and st.session_state.source_name != selected:
             set_image(sample_images()[selected], selected + ".png")
+            st.session_state.source_signature = f"sample:{selected}"
 
     if st.session_state.original_image is None:
         st.info("Başlamak için bir görüntü yükleyin veya sentetik örneklerden birini seçin.")
