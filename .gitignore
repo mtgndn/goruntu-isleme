@@ -1,0 +1,11 @@
+.venv/
+venv/
+__pycache__/
+.pytest_cache/
+*.pyc
+.env
+.vscode/
+outputs/
+assets/sample_images/*.png
+assets/sample_images/*.jpg
+assets/sample_images/*.jpeg

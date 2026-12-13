@@ -1,0 +1,4 @@
+.pixel-card { background: #161B22; border: 1px solid #2A303A; border-radius: 12px; padding: 1rem; }
+.muted-note { color: #94A3B8; font-size: 0.82rem; line-height: 1.5; }
+.brand-kicker { color: #818CF8; text-transform: uppercase; letter-spacing: .12em; font-size: .75rem; }
+.stButton > button { border-radius: 8px; border-color: #2A303A; }
