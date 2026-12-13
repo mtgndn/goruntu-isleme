@@ -28,6 +28,12 @@ from src.utils import decode_uploaded_image, image_metadata, sample_images
 st.set_page_config(page_title="PixelLab", page_icon="▣", layout="wide", initial_sidebar_state="expanded")
 
 
+def load_css() -> None:
+    """Uygulama için premium görsel katmanı yükler."""
+    css_path = Path(__file__).parent / "assets" / "styles.css"
+    st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
+
+
 def init_state() -> None:
     defaults = {"original_image": None, "processed_image": None, "image_metadata": {}, "selected_operation": "Grayscale (Gri Tonlama)", "processing_time": 0.0, "operation_history": [], "source_name": "", "source_signature": "", "morphology_compare": False, "noise_original": None, "noise_noisy": None, "noise_cleaned": None, "noise_type": "salt_pepper", "color_mask": None}
     for key, value in defaults.items():
@@ -297,11 +303,10 @@ def render_color_workspace(image: np.ndarray) -> None:
 
 
 def main() -> None:
+    load_css()
     init_state()
     section = render_sidebar()
-    st.markdown("<div class='brand-kicker'>Interactive Image Processing Studio</div>", unsafe_allow_html=True)
-    st.title("PixelLab")
-    st.caption("Python, OpenCV ve NumPy ile temel görüntü dönüşümlerini keşfedin.")
+    st.markdown("<div class='pl-hero'><div class='pl-kicker'>Interactive Image Processing Studio</div><h1>PixelLab</h1><p>Görüntüler üzerinde kontrollü, anlaşılır ve görsel olarak güçlü deneyler yapın.</p></div>", unsafe_allow_html=True)
 
     with st.expander("Görüntü seçimi", expanded=st.session_state.original_image is None):
         upload = st.file_uploader("Görüntü yükleyin", type=["jpg", "jpeg", "png", "bmp", "webp"], help="Maksimum 20 MB")
