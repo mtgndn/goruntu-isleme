@@ -176,7 +176,7 @@ def main() -> None:
                     st.success("Görüntü belleğe yüklendi.")
                 except ValueError as exc:
                     st.error(str(exc))
-        elif selected != "Seçin..." and st.session_state.source_name != selected:
+        elif selected != "Seçin..." and st.session_state.source_signature != f"sample:{selected}":
             set_image(sample_images()[selected], selected + ".png")
             st.session_state.source_signature = f"sample:{selected}"
 
