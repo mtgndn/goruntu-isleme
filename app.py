@@ -9,6 +9,16 @@ import numpy as np
 import streamlit as st
 
 from components.sidebar import render_sidebar
+from src.morphology import (
+    create_comparison_figure,
+    figure_to_png_bytes,
+    morphology_results,
+    closing,
+    dilation,
+    erosion,
+    morphological_gradient,
+    opening,
+)
 from src.transformations import center_crop_percent, crop_image, flip_image, normalize_image, resize_image, to_grayscale
 from src.utils import decode_uploaded_image, image_metadata, sample_images
 
@@ -16,7 +26,7 @@ st.set_page_config(page_title="PixelLab", page_icon="▣", layout="wide", initia
 
 
 def init_state() -> None:
-    defaults = {"original_image": None, "processed_image": None, "image_metadata": {}, "selected_operation": "Grayscale (Gri Tonlama)", "processing_time": 0.0, "operation_history": [], "source_name": ""}
+    defaults = {"original_image": None, "processed_image": None, "image_metadata": {}, "selected_operation": "Grayscale (Gri Tonlama)", "processing_time": 0.0, "operation_history": [], "source_name": "", "morphology_compare": False}
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
 
@@ -69,9 +79,86 @@ def apply_operation(operation: str, params: dict, image: np.ndarray) -> np.ndarr
     return np.clip(normalized * 255, 0, 255).astype(np.uint8)
 
 
+def render_morphology_workspace(image: np.ndarray) -> None:
+    """Phase 2 morfoloji kontrollerini ve altı sonuçlu karşılaştırmayı gösterir."""
+    st.markdown("## Morfolojik İşlemler")
+    st.caption("Şekillerin yapısını ve sınırlarını kernel tabanlı işlemlerle inceleyin.")
+    operation_names = {
+        "Aşınma (Erosion)": erosion,
+        "Genişleme (Dilation)": dilation,
+        "Açma (Opening)": opening,
+        "Kapama (Closing)": closing,
+        "Morfolojik Gradyan (Morphological Gradient)": morphological_gradient,
+    }
+    left, right = st.columns([1, 1], gap="large")
+    with left:
+        operation_label = st.selectbox("Morfolojik işlem", list(operation_names))
+        mode_label = st.radio("İşleme modu", ["Gri tonlu (Grayscale)", "Binary"], horizontal=True)
+        mode = "binary" if mode_label == "Binary" else "grayscale"
+        kernel_size = st.select_slider("Kernel boyutu", options=[3, 5, 7, 9, 11], value=5)
+        iterations = st.slider("Iterations", min_value=1, max_value=10, value=1)
+        threshold = 127
+        invert = False
+        if mode == "binary":
+            threshold = st.slider("Binary threshold", 0, 255, 127)
+            invert = st.checkbox("Ön planı ters çevir")
+        st.markdown("**Seçilen kernel**")
+        st.dataframe(np.ones((kernel_size, kernel_size), dtype=np.uint8), hide_index=True, use_container_width=True)
+        if st.button("Morfolojik işlemi uygula", type="primary", use_container_width=True):
+            start = time.perf_counter()
+            try:
+                result = operation_names[operation_label](image, kernel_size, iterations, mode, threshold, invert)
+                st.session_state.processed_image = result
+                st.session_state.selected_operation = operation_label
+                st.session_state.processing_time = (time.perf_counter() - start) * 1000
+                st.session_state.operation_history.append(operation_label)
+                st.session_state.morphology_compare = False
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+        if st.button("Karşılaştırmayı oluştur", use_container_width=True):
+            st.session_state.morphology_compare = True
+            st.rerun()
+        if st.button("Görüntüyü sıfırla", use_container_width=True):
+            st.session_state.processed_image = st.session_state.original_image.copy()
+            st.session_state.operation_history = []
+            st.session_state.processing_time = 0.0
+            st.session_state.morphology_compare = False
+            st.rerun()
+    with right:
+        st.markdown("### Morfoloji açıklaması")
+        explanations = {
+            "Aşınma (Erosion)": "Beyaz ön plan nesnelerini küçültür ve ince bağlantıları zayıflatır.",
+            "Genişleme (Dilation)": "Beyaz ön plan nesnelerini genişletir ve küçük boşlukları kapatabilir.",
+            "Açma (Opening)": "Erosion + dilation sırasıyla çalışır; küçük beyaz gürültüleri azaltır.",
+            "Kapama (Closing)": "Dilation + erosion sırasıyla çalışır; küçük siyah boşlukları doldurur.",
+            "Morfolojik Gradyan (Morphological Gradient)": "Dilation ile erosion arasındaki farkı alarak nesne sınırlarını gösterir.",
+        }
+        st.info(explanations[operation_label])
+        st.caption(f"Son işlem: {st.session_state.selected_operation} · {st.session_state.processing_time:.2f} ms")
+
+    if st.session_state.get("morphology_compare", False):
+        st.divider()
+        st.markdown("### Morfoloji karşılaştırması")
+        results = morphology_results(image, kernel_size, iterations, mode, threshold, invert)
+        figure = create_comparison_figure(results)
+        st.pyplot(figure, clear_figure=False)
+        comparison_bytes = figure_to_png_bytes(figure)
+        st.download_button("Karşılaştırmayı indir (PNG)", comparison_bytes, "morphology_comparison.png", "image/png")
+
+    st.divider()
+    original_col, processed_col = st.columns(2, gap="large")
+    with original_col:
+        st.markdown("### Orijinal görüntü")
+        display_image(st.session_state.original_image, st.session_state.source_name)
+    with processed_col:
+        st.markdown("### İşlenmiş görüntü")
+        display_image(st.session_state.processed_image, st.session_state.selected_operation)
+
+
 def main() -> None:
     init_state()
-    render_sidebar()
+    section = render_sidebar()
     st.markdown("<div class='brand-kicker'>Interactive Image Processing Studio</div>", unsafe_allow_html=True)
     st.title("PixelLab")
     st.caption("Python, OpenCV ve NumPy ile temel görüntü dönüşümlerini keşfedin.")
@@ -94,6 +181,9 @@ def main() -> None:
         return
 
     image = st.session_state.processed_image
+    if section == "Morfolojik İşlemler":
+        render_morphology_workspace(image)
+        return
     left, right = st.columns([1, 1], gap="large")
     with left:
         st.markdown("### İşlem parametreleri")
