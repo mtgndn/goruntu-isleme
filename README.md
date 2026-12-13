@@ -8,6 +8,8 @@ Bu sürümde JPG, JPEG, PNG, BMP ve WEBP yükleme, sentetik örnek görseller, g
 
 Phase 2 ile Erosion, Dilation, Opening, Closing ve Morphological Gradient işlemleri; ayarlanabilir kernel, iterations, binary threshold, ön plan ters çevirme, kernel önizlemesi ve Matplotlib karşılaştırma grafiği eklenmiştir.
 
+Phase 3 ile Salt, Pepper ve Salt-Pepper gürültü üretimi, morfolojik gürültü temizleme, MSE/PSNR ve değişen piksel metrikleri, exact/toleranslı RGB renk analizi, renk değiştirme, selective color ve RGB histogramı eklenmiştir.
+
 ## Kurulum ve çalıştırma
 
 Windows PowerShell:
@@ -22,7 +24,7 @@ streamlit run app.py
 
 ## Proje yapısı
 
-`src/transformations.py` temel algoritmaları, `src/morphology.py` morfolojik algoritmaları, `src/utils.py` doğrulama ve örnek görüntüleri, `components/` arayüz parçalarını, `tests/` otomatik testleri içerir. Gürültü ve renk analiz modülleri sonraki geliştirme aşamalarında eklenecektir.
+`src/transformations.py` temel algoritmaları, `src/morphology.py` morfolojik algoritmaları, `src/noise.py` gürültü araçlarını, `src/metrics.py` kalite metriklerini, `src/color_analysis.py` RGB analizini, `src/utils.py` doğrulama ve örnek görüntüleri, `components/` arayüz parçalarını, `tests/` otomatik testleri içerir. Algoritma karşılaştırma ve eğitim modu sonraki geliştirme aşamasındadır.
 
 ## Geliştirici
 

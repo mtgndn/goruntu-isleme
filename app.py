@@ -19,6 +19,9 @@ from src.morphology import (
     morphological_gradient,
     opening,
 )
+from src.noise import add_noise, remove_noise
+from src.metrics import image_quality_metrics
+from src.color_analysis import color_mask, color_statistics, create_rgb_histogram, figure_to_png_bytes as color_figure_to_png_bytes, replace_color, selective_color
 from src.transformations import center_crop_percent, crop_image, flip_image, normalize_image, resize_image, to_grayscale
 from src.utils import decode_uploaded_image, image_metadata, sample_images
 
@@ -26,7 +29,7 @@ st.set_page_config(page_title="PixelLab", page_icon="▣", layout="wide", initia
 
 
 def init_state() -> None:
-    defaults = {"original_image": None, "processed_image": None, "image_metadata": {}, "selected_operation": "Grayscale (Gri Tonlama)", "processing_time": 0.0, "operation_history": [], "source_name": "", "source_signature": "", "morphology_compare": False}
+    defaults = {"original_image": None, "processed_image": None, "image_metadata": {}, "selected_operation": "Grayscale (Gri Tonlama)", "processing_time": 0.0, "operation_history": [], "source_name": "", "source_signature": "", "morphology_compare": False, "noise_original": None, "noise_noisy": None, "noise_cleaned": None, "noise_type": "salt_pepper", "color_mask": None}
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
 
@@ -38,6 +41,11 @@ def set_image(image: np.ndarray, filename: str) -> None:
     st.session_state.operation_history = []
     st.session_state.processing_time = 0.0
     st.session_state.source_name = filename
+    st.session_state.source_signature = ""
+    st.session_state.noise_original = None
+    st.session_state.noise_noisy = None
+    st.session_state.noise_cleaned = None
+    st.session_state.color_mask = None
 
 
 def display_image(image: np.ndarray, caption: str) -> None:
@@ -156,6 +164,138 @@ def render_morphology_workspace(image: np.ndarray) -> None:
         display_image(st.session_state.processed_image, st.session_state.selected_operation)
 
 
+def render_noise_workspace(image: np.ndarray) -> None:
+    """Gürültü üretme, temizleme ve kalite metrikleri çalışma alanı."""
+    st.markdown("## Gürültü Laboratuvarı")
+    st.caption("Salt, pepper ve salt-pepper gürültülerini kontrollü olarak üretin ve morfolojik işlemlerle azaltın.")
+    labels = {"Beyaz gürültü (Salt)": "salt", "Siyah gürültü (Pepper)": "pepper", "Tuz-biber gürültüsü": "salt_pepper"}
+    left, right = st.columns([1, 1], gap="large")
+    with left:
+        noise_label = st.selectbox("Gürültü türü", list(labels))
+        noise_type = labels[noise_label]
+        density_percent = st.slider("Gürültü yoğunluğu (%)", 1, 30, 5)
+        seed = st.number_input("Random seed", min_value=0, max_value=2_147_483_647, value=42, step=1)
+        kernel_size = st.select_slider("Temizleme kernel boyutu", options=[3, 5, 7, 9, 11], value=5)
+        iterations = st.slider("Temizleme iterations", 1, 10, 1)
+        order_label = st.selectbox("İşlem sırası", ["Opening → Closing", "Closing → Opening"])
+        order = "opening_closing" if order_label.startswith("Opening") else "closing_opening"
+        if st.button("Gürültü ekle", type="primary", use_container_width=True):
+            start = time.perf_counter()
+            noisy = add_noise(image, noise_type, density_percent / 100, int(seed))
+            st.session_state.noise_original = image.copy()
+            st.session_state.noise_noisy = noisy
+            st.session_state.noise_cleaned = None
+            st.session_state.noise_type = noise_type
+            st.session_state.processed_image = noisy
+            st.session_state.selected_operation = noise_label
+            st.session_state.processing_time = (time.perf_counter() - start) * 1000
+            st.session_state.operation_history.append(noise_label)
+            st.rerun()
+        if st.button("Gürültüyü temizle", use_container_width=True):
+            if st.session_state.noise_noisy is None:
+                st.warning("Önce gürültü ekleyin.")
+            else:
+                start = time.perf_counter()
+                cleaned = remove_noise(st.session_state.noise_noisy, noise_type, kernel_size, iterations, order)
+                st.session_state.noise_cleaned = cleaned
+                st.session_state.processed_image = cleaned
+                st.session_state.selected_operation = "Gürültü temizleme"
+                st.session_state.processing_time = (time.perf_counter() - start) * 1000
+                st.session_state.operation_history.append("Gürültü temizleme")
+                st.rerun()
+    with right:
+        st.markdown("### Kalite metrikleri")
+        if st.session_state.noise_original is not None and st.session_state.noise_noisy is not None:
+            noisy_metrics = image_quality_metrics(st.session_state.noise_original, st.session_state.noise_noisy)
+            st.write("**Gürültülü görüntü**")
+            st.write(f"MSE: `{noisy_metrics['MSE']:.3f}` · PSNR: `{noisy_metrics['PSNR']:.3f}` dB")
+            st.write(f"Değişen piksel: `{noisy_metrics['Changed Pixels']}` (%{noisy_metrics['Changed Percentage']:.2f})")
+            if st.session_state.noise_cleaned is not None:
+                cleaned_metrics = image_quality_metrics(st.session_state.noise_original, st.session_state.noise_cleaned)
+                st.write("**Temizlenmiş görüntü**")
+                st.write(f"MSE: `{cleaned_metrics['MSE']:.3f}` · PSNR: `{cleaned_metrics['PSNR']:.3f}` dB")
+                st.write(f"Değişen piksel: `{cleaned_metrics['Changed Pixels']}` (%{cleaned_metrics['Changed Percentage']:.2f})")
+        else:
+            st.info("Metrikleri görmek için önce görüntüye gürültü ekleyin.")
+
+    if st.session_state.noise_noisy is not None:
+        st.divider()
+        panels = st.columns(3)
+        with panels[0]:
+            st.markdown("### Orijinal")
+            display_image(st.session_state.noise_original, "Gürültü öncesi")
+        with panels[1]:
+            st.markdown("### Gürültülü")
+            display_image(st.session_state.noise_noisy, noise_label)
+        with panels[2]:
+            st.markdown("### Temizlenmiş")
+            if st.session_state.noise_cleaned is not None:
+                display_image(st.session_state.noise_cleaned, "Morfolojik temizleme")
+            else:
+                st.info("Temizleme bekleniyor.")
+
+
+def hex_to_rgb(value: str) -> tuple[int, int, int]:
+    """Streamlit renk seçicisinin HEX değerini RGB tuple'a çevirir."""
+    value = value.lstrip("#")
+    return tuple(int(value[index:index + 2], 16) for index in (0, 2, 4))
+
+
+def render_color_workspace(image: np.ndarray) -> None:
+    """RGB renk tespiti, değiştirme, selective color ve histogram alanı."""
+    st.markdown("## Renk Analizi")
+    st.caption("Exact Match ve toleranslı RGB maskeleme ile pikselleri analiz edin.")
+    left, right = st.columns([1, 1], gap="large")
+    with left:
+        target_hex = st.color_picker("Hedef renk", "#FF0000")
+        replacement_hex = st.color_picker("Yeni renk", "#6366F1")
+        mode_label = st.radio("Algılama modu", ["Exact Match", "Tolerance Match"], horizontal=True)
+        mode = "exact" if mode_label == "Exact Match" else "tolerance"
+        tolerance = st.slider("Tolerans", 0, 100, 10) if mode == "tolerance" else 0
+        operation = st.selectbox("Renk işlemi", ["Renk algıla", "Renk değiştir", "Selective color"])
+        if st.button("Renk analizini uygula", type="primary", use_container_width=True):
+            target = hex_to_rgb(target_hex)
+            start = time.perf_counter()
+            try:
+                if operation == "Renk değiştir":
+                    result, mask = replace_color(image, target, hex_to_rgb(replacement_hex), mode, tolerance)
+                elif operation == "Selective color":
+                    result, mask = selective_color(image, target, mode, tolerance)
+                else:
+                    result, mask = image.copy() if image.ndim == 3 else np.stack([image] * 3, axis=2), color_mask(image, target, mode, tolerance)
+                st.session_state.processed_image = result
+                st.session_state.color_mask = mask
+                st.session_state.selected_operation = operation
+                st.session_state.processing_time = (time.perf_counter() - start) * 1000
+                st.session_state.operation_history.append(operation)
+                st.rerun()
+            except ValueError as exc:
+                st.error(str(exc))
+    with right:
+        target = hex_to_rgb(target_hex)
+        if st.session_state.color_mask is not None:
+            stats = color_statistics(image, st.session_state.color_mask, target)
+            st.markdown("### Renk istatistikleri")
+            st.write(f"Tespit edilen piksel: `{stats['Detected Pixels']}` / `{stats['Total Pixels']}`")
+            st.write(f"Kaplanan alan: `%{stats['Coverage Percentage']:.2f}`")
+            st.write(f"RGB: `{stats['RGB']}` · HEX: `{stats['HEX']}`")
+            st.image(st.session_state.color_mask, caption="Maske önizlemesi", clamp=True, use_container_width=True)
+        else:
+            st.info("Analiz sonuçlarını görmek için bir işlem uygulayın.")
+    st.divider()
+    original_col, processed_col = st.columns(2, gap="large")
+    with original_col:
+        st.markdown("### Orijinal görüntü")
+        display_image(st.session_state.original_image, st.session_state.source_name)
+    with processed_col:
+        st.markdown("### İşlenmiş görüntü")
+        display_image(st.session_state.processed_image, st.session_state.selected_operation)
+        figure = create_rgb_histogram(image)
+        st.pyplot(figure, clear_figure=False)
+        histogram_bytes = color_figure_to_png_bytes(figure)
+        st.download_button("RGB histogramını indir", histogram_bytes, "rgb_histogram.png", "image/png")
+
+
 def main() -> None:
     init_state()
     section = render_sidebar()
@@ -187,6 +327,12 @@ def main() -> None:
     image = st.session_state.processed_image
     if section == "Morfolojik İşlemler":
         render_morphology_workspace(image)
+        return
+    if section == "Gürültü Laboratuvarı":
+        render_noise_workspace(image)
+        return
+    if section == "Renk Analizi":
+        render_color_workspace(image)
         return
     left, right = st.columns([1, 1], gap="large")
     with left:
