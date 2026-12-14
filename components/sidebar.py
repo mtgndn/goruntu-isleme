@@ -12,6 +12,11 @@ def render_sidebar() -> str:
         if selected in {"Morfolojik İşlemler", "Gürültü Laboratuvarı", "Renk Analizi"}:
             st.success("Phase 3 aktif")
         st.markdown("<div class='muted-note'>Yakında: Algoritma Karşılaştırma · Proje Hakkında</div>", unsafe_allow_html=True)
+        history = st.session_state.get("operation_history", [])
+        if history:
+            with st.expander("İşlem geçmişi", expanded=False):
+                for index, operation in enumerate(history[-5:], start=1):
+                    st.caption(f"{index}. {operation}")
         st.divider()
         st.caption("v0.1.0 · Phase 3")
     return selected

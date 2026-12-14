@@ -35,7 +35,7 @@ def load_css() -> None:
 
 
 def init_state() -> None:
-    defaults = {"original_image": None, "processed_image": None, "image_metadata": {}, "selected_operation": "Grayscale (Gri Tonlama)", "processing_time": 0.0, "operation_history": [], "source_name": "", "source_signature": "", "morphology_compare": False, "noise_original": None, "noise_noisy": None, "noise_cleaned": None, "noise_type": "salt_pepper", "color_mask": None}
+    defaults = {"original_image": None, "processed_image": None, "image_metadata": {}, "selected_operation": "Grayscale (Gri Tonlama)", "processing_time": 0.0, "operation_history": [], "undo_stack": [], "source_name": "", "source_signature": "", "morphology_compare": False, "noise_original": None, "noise_noisy": None, "noise_cleaned": None, "noise_type": "salt_pepper", "color_mask": None}
     for key, value in defaults.items():
         st.session_state.setdefault(key, value)
 
@@ -45,6 +45,7 @@ def set_image(image: np.ndarray, filename: str) -> None:
     st.session_state.processed_image = image.copy()
     st.session_state.image_metadata = image_metadata(image, filename)
     st.session_state.operation_history = []
+    st.session_state.undo_stack = []
     st.session_state.processing_time = 0.0
     st.session_state.source_name = filename
     st.session_state.source_signature = ""
@@ -54,8 +55,53 @@ def set_image(image: np.ndarray, filename: str) -> None:
     st.session_state.color_mask = None
 
 
+def save_undo_point(image: np.ndarray) -> None:
+    """Son görüntü durumunu sınırlı bir geri alma geçmişine ekler."""
+    st.session_state.undo_stack.append(image.copy())
+    st.session_state.undo_stack = st.session_state.undo_stack[-10:]
+
+
+def undo_last_operation() -> bool:
+    """Son işlemi geri alır; başarılı olup olmadığını döndürür."""
+    if not st.session_state.undo_stack:
+        return False
+    st.session_state.processed_image = st.session_state.undo_stack.pop()
+    if st.session_state.operation_history:
+        st.session_state.operation_history.pop()
+    st.session_state.selected_operation = "Geri alındı"
+    st.session_state.morphology_compare = False
+    return True
+
+
+def reset_workspace() -> None:
+    """İşlenmiş görüntüyü ve işlem geçmişini orijinale döndürür."""
+    st.session_state.processed_image = st.session_state.original_image.copy()
+    st.session_state.operation_history = []
+    st.session_state.undo_stack = []
+    st.session_state.processing_time = 0.0
+    st.session_state.morphology_compare = False
+    st.session_state.noise_original = None
+    st.session_state.noise_noisy = None
+    st.session_state.noise_cleaned = None
+    st.session_state.color_mask = None
+
+
 def display_image(image: np.ndarray, caption: str) -> None:
     st.image(image, caption=caption, clamp=True, use_container_width=True)
+
+
+def render_result_download(image: np.ndarray, key_prefix: str) -> None:
+    """İşlenmiş görüntüyü PNG veya JPEG olarak dışa aktarır."""
+    export_format = st.selectbox("Çıktı formatı", ["PNG", "JPEG"], key=f"{key_prefix}_format")
+    export_image = image
+    if export_image.dtype != np.uint8:
+        export_image = np.clip(export_image * 255, 0, 255).astype(np.uint8)
+    extension = ".png" if export_format == "PNG" else ".jpg"
+    mime = "image/png" if export_format == "PNG" else "image/jpeg"
+    bgr = cv2.cvtColor(export_image, cv2.COLOR_RGB2BGR) if export_image.ndim == 3 else export_image
+    ok, encoded = cv2.imencode(extension, bgr)
+    if ok:
+        st.download_button("Sonucu indir", encoded.tobytes(), f"pixellab_result{extension}", mime, key=f"{key_prefix}_download")
 
 
 def render_controls(image: np.ndarray) -> tuple[str, dict]:
@@ -121,6 +167,7 @@ def render_morphology_workspace(image: np.ndarray) -> None:
         if st.button("Morfolojik işlemi uygula", type="primary", use_container_width=True):
             start = time.perf_counter()
             try:
+                save_undo_point(image)
                 result = operation_names[operation_label](image, kernel_size, iterations, mode, threshold, invert)
                 st.session_state.processed_image = result
                 st.session_state.selected_operation = operation_label
@@ -134,11 +181,12 @@ def render_morphology_workspace(image: np.ndarray) -> None:
             st.session_state.morphology_compare = True
             st.rerun()
         if st.button("Görüntüyü sıfırla", use_container_width=True):
-            st.session_state.processed_image = st.session_state.original_image.copy()
-            st.session_state.operation_history = []
-            st.session_state.processing_time = 0.0
-            st.session_state.morphology_compare = False
+            reset_workspace()
             st.rerun()
+        if st.button("Son işlemi geri al", use_container_width=True, key="morphology_undo"):
+            if undo_last_operation():
+                st.rerun()
+            st.warning("Geri alınacak işlem yok.")
     with right:
         st.markdown("### Morfoloji açıklaması")
         explanations = {
@@ -168,6 +216,7 @@ def render_morphology_workspace(image: np.ndarray) -> None:
     with processed_col:
         st.markdown("### İşlenmiş görüntü")
         display_image(st.session_state.processed_image, st.session_state.selected_operation)
+        render_result_download(st.session_state.processed_image, "morphology_result")
 
 
 def render_noise_workspace(image: np.ndarray) -> None:
@@ -187,6 +236,7 @@ def render_noise_workspace(image: np.ndarray) -> None:
         order = "opening_closing" if order_label.startswith("Opening") else "closing_opening"
         if st.button("Gürültü ekle", type="primary", use_container_width=True):
             start = time.perf_counter()
+            save_undo_point(image)
             noisy = add_noise(image, noise_type, density_percent / 100, int(seed))
             st.session_state.noise_original = image.copy()
             st.session_state.noise_noisy = noisy
@@ -202,13 +252,21 @@ def render_noise_workspace(image: np.ndarray) -> None:
                 st.warning("Önce gürültü ekleyin.")
             else:
                 start = time.perf_counter()
-                cleaned = remove_noise(st.session_state.noise_noisy, noise_type, kernel_size, iterations, order)
+                save_undo_point(image)
+                cleaned = remove_noise(st.session_state.noise_noisy, st.session_state.noise_type, kernel_size, iterations, order)
                 st.session_state.noise_cleaned = cleaned
                 st.session_state.processed_image = cleaned
                 st.session_state.selected_operation = "Gürültü temizleme"
                 st.session_state.processing_time = (time.perf_counter() - start) * 1000
                 st.session_state.operation_history.append("Gürültü temizleme")
                 st.rerun()
+        if st.button("Son işlemi geri al", use_container_width=True, key="noise_undo"):
+            if undo_last_operation():
+                st.rerun()
+            st.warning("Geri alınacak işlem yok.")
+        if st.button("Görüntüyü sıfırla", use_container_width=True, key="noise_reset"):
+            reset_workspace()
+            st.rerun()
     with right:
         st.markdown("### Kalite metrikleri")
         if st.session_state.noise_original is not None and st.session_state.noise_noisy is not None:
@@ -239,6 +297,7 @@ def render_noise_workspace(image: np.ndarray) -> None:
                 display_image(st.session_state.noise_cleaned, "Morfolojik temizleme")
             else:
                 st.info("Temizleme bekleniyor.")
+        render_result_download(st.session_state.processed_image, "noise_result")
 
 
 def hex_to_rgb(value: str) -> tuple[int, int, int]:
@@ -269,6 +328,7 @@ def render_color_workspace(image: np.ndarray) -> None:
                     result, mask = selective_color(image, target, mode, tolerance)
                 else:
                     result, mask = image.copy() if image.ndim == 3 else np.stack([image] * 3, axis=2), color_mask(image, target, mode, tolerance)
+                save_undo_point(image)
                 st.session_state.processed_image = result
                 st.session_state.color_mask = mask
                 st.session_state.selected_operation = operation
@@ -277,6 +337,13 @@ def render_color_workspace(image: np.ndarray) -> None:
                 st.rerun()
             except ValueError as exc:
                 st.error(str(exc))
+        if st.button("Son işlemi geri al", use_container_width=True, key="color_undo"):
+            if undo_last_operation():
+                st.rerun()
+            st.warning("Geri alınacak işlem yok.")
+        if st.button("Görüntüyü sıfırla", use_container_width=True, key="color_reset"):
+            reset_workspace()
+            st.rerun()
     with right:
         target = hex_to_rgb(target_hex)
         if st.session_state.color_mask is not None:
@@ -296,6 +363,7 @@ def render_color_workspace(image: np.ndarray) -> None:
     with processed_col:
         st.markdown("### İşlenmiş görüntü")
         display_image(st.session_state.processed_image, st.session_state.selected_operation)
+        render_result_download(st.session_state.processed_image, "color_result")
         figure = create_rgb_histogram(image)
         st.pyplot(figure, clear_figure=False)
         histogram_bytes = color_figure_to_png_bytes(figure)
@@ -346,6 +414,7 @@ def main() -> None:
         if st.button("İşlemi uygula", type="primary", use_container_width=True):
             start = time.perf_counter()
             try:
+                save_undo_point(image)
                 st.session_state.processed_image = apply_operation(operation, params, image)
                 st.session_state.selected_operation = operation
                 st.session_state.processing_time = (time.perf_counter() - start) * 1000
@@ -354,10 +423,12 @@ def main() -> None:
             except ValueError as exc:
                 st.error(str(exc))
         if st.button("Görüntüyü sıfırla", use_container_width=True):
-            st.session_state.processed_image = st.session_state.original_image.copy()
-            st.session_state.operation_history = []
-            st.session_state.processing_time = 0.0
+            reset_workspace()
             st.rerun()
+        if st.button("Son işlemi geri al", use_container_width=True, key="basic_undo"):
+            if undo_last_operation():
+                st.rerun()
+            st.warning("Geri alınacak işlem yok.")
     with right:
         st.markdown("### Görüntü bilgileri")
         current_metadata = image_metadata(st.session_state.processed_image, st.session_state.source_name)
@@ -373,13 +444,7 @@ def main() -> None:
     with processed_col:
         st.markdown("### İşlenmiş görüntü")
         display_image(st.session_state.processed_image, st.session_state.selected_operation)
-        image = st.session_state.processed_image
-        if image.dtype != np.uint8:
-            image = np.clip(image * 255, 0, 255).astype(np.uint8)
-        bgr = cv2.cvtColor(image, cv2.COLOR_RGB2BGR) if image.ndim == 3 else image
-        ok, encoded = cv2.imencode(".png", bgr)
-        if ok:
-            st.download_button("Sonucu indir (PNG)", encoded.tobytes(), "pixellab_result.png", "image/png")
+        render_result_download(st.session_state.processed_image, "basic_result")
 
 
 if __name__ == "__main__":
