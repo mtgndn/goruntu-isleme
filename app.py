@@ -375,6 +375,7 @@ def main() -> None:
     init_state()
     section = render_sidebar()
     st.markdown("<div class='pl-hero'><div class='pl-kicker'>Interactive Image Processing Studio</div><h1>PixelLab</h1><p>Görüntüler üzerinde kontrollü, anlaşılır ve görsel olarak güçlü deneyler yapın.</p></div>", unsafe_allow_html=True)
+    st.markdown(f"<div class='pl-toolbar'><span class='pl-status-dot'></span><span>Hazır</span><span class='pl-toolbar-divider'></span><span>{section}</span></div>", unsafe_allow_html=True)
 
     with st.expander("Görüntü seçimi", expanded=st.session_state.original_image is None):
         upload = st.file_uploader("Görüntü yükleyin", type=["jpg", "jpeg", "png", "bmp", "webp"], help="Maksimum 20 MB")
