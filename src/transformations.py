@@ -1,5 +1,3 @@
-"""Phase 1 temel görüntü dönüşümleri."""
-
 from __future__ import annotations
 
 from typing import Literal
@@ -16,7 +14,6 @@ def _validate_image(image: np.ndarray) -> None:
 
 
 def to_grayscale(image: np.ndarray) -> np.ndarray:
-    """RGB/BGRA görüntüyü OpenCV ile gri tona dönüştürür."""
     _validate_image(image)
     if image.ndim == 2:
         return image.copy()
@@ -26,7 +23,6 @@ def to_grayscale(image: np.ndarray) -> np.ndarray:
 
 
 def resize_image(image: np.ndarray, width: int, height: int, keep_aspect: bool = False, interpolation: int = cv2.INTER_LANCZOS4) -> np.ndarray:
-    """Görüntüyü belirtilen boyuta getirir; istenirse en-boy oranını korur."""
     _validate_image(image)
     if width <= 0 or height <= 0:
         raise ValueError("Genişlik ve yükseklik pozitif olmalıdır.")
@@ -38,7 +34,6 @@ def resize_image(image: np.ndarray, width: int, height: int, keep_aspect: bool =
 
 
 def crop_image(image: np.ndarray, x_start: int, y_start: int, x_end: int, y_end: int) -> np.ndarray:
-    """Sınırları doğrulanmış koordinatlarla NumPy slicing yapar."""
     _validate_image(image)
     h, w = image.shape[:2]
     if not (0 <= x_start < x_end <= w and 0 <= y_start < y_end <= h):
@@ -47,7 +42,6 @@ def crop_image(image: np.ndarray, x_start: int, y_start: int, x_end: int, y_end:
 
 
 def center_crop_percent(image: np.ndarray, percent: int) -> np.ndarray:
-    """Görüntünün merkezinden yüzde bazlı kırpma yapar."""
     _validate_image(image)
     if not 1 <= percent <= 99:
         raise ValueError("Kırpma yüzdesi 1 ile 99 arasında olmalıdır.")
@@ -58,10 +52,6 @@ def center_crop_percent(image: np.ndarray, percent: int) -> np.ndarray:
 
 
 def flip_image(image: np.ndarray, direction: Literal["horizontal", "vertical", "both"]) -> np.ndarray:
-    """Görüntüyü cv2.flip ile çevirir.
-
-    NumPy alternatifleri: yatay ``image[:, ::-1]``, dikey ``image[::-1, :]``.
-    """
     _validate_image(image)
     codes = {"horizontal": 1, "vertical": 0, "both": -1}
     if direction not in codes:
@@ -70,6 +60,5 @@ def flip_image(image: np.ndarray, direction: Literal["horizontal", "vertical", "
 
 
 def normalize_image(image: np.ndarray) -> np.ndarray:
-    """uint8 görüntüyü float32 ve [0, 1] aralığına dönüştürür."""
     _validate_image(image)
     return image.astype(np.float32) / 255.0

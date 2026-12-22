@@ -1,5 +1,3 @@
-"""RGB tabanlı renk algılama, değiştirme ve istatistik araçları."""
-
 from __future__ import annotations
 
 from io import BytesIO
@@ -27,7 +25,6 @@ def _validate_color(color: tuple[int, int, int] | list[int]) -> np.ndarray:
 
 
 def color_mask(image: np.ndarray, target_color: tuple[int, int, int], mode: str = "exact", tolerance: int = 0) -> np.ndarray:
-    """Exact veya toleranslı RGB maske üretir."""
     rgb = _as_rgb(image)
     target = _validate_color(target_color)
     if mode not in {"exact", "tolerance"}:
@@ -41,7 +38,6 @@ def color_mask(image: np.ndarray, target_color: tuple[int, int, int], mode: str 
 
 
 def replace_color(image: np.ndarray, target_color: tuple[int, int, int], replacement_color: tuple[int, int, int], mode: str = "exact", tolerance: int = 0) -> tuple[np.ndarray, np.ndarray]:
-    """Maskeye uyan RGB piksellerini yeni renkle değiştirir."""
     rgb = _as_rgb(image)
     replacement = _validate_color(replacement_color).astype(np.uint8)
     mask = color_mask(rgb, target_color, mode, tolerance)
@@ -51,7 +47,6 @@ def replace_color(image: np.ndarray, target_color: tuple[int, int, int], replace
 
 
 def selective_color(image: np.ndarray, target_color: tuple[int, int, int], mode: str = "exact", tolerance: int = 0) -> tuple[np.ndarray, np.ndarray]:
-    """Seçilen rengi korur, diğer pikselleri gri tona çevirir."""
     rgb = _as_rgb(image)
     mask = color_mask(rgb, target_color, mode, tolerance)
     gray = to_grayscale(rgb)
@@ -61,7 +56,6 @@ def selective_color(image: np.ndarray, target_color: tuple[int, int, int], mode:
 
 
 def color_statistics(image: np.ndarray, mask: np.ndarray, target_color: tuple[int, int, int]) -> dict[str, int | float | str]:
-    """Maske piksel sayısı, oranı ve RGB/HEX bilgisini döndürür."""
     rgb = _as_rgb(image)
     if mask.shape != rgb.shape[:2]:
         raise ValueError("Maske görüntü boyutuyla eşleşmelidir.")
@@ -72,7 +66,6 @@ def color_statistics(image: np.ndarray, mask: np.ndarray, target_color: tuple[in
 
 
 def create_rgb_histogram(image: np.ndarray) -> plt.Figure:
-    """RGB kanallarının 0-255 histogramlarını üretir."""
     rgb = _as_rgb(image)
     fig, axis = plt.subplots(figsize=(8, 4))
     for index, color in enumerate(("red", "green", "blue")):
@@ -86,7 +79,6 @@ def create_rgb_histogram(image: np.ndarray) -> plt.Figure:
 
 
 def figure_to_png_bytes(figure: plt.Figure) -> bytes:
-    """Histogram figürünü PNG bytes olarak döndürür ve kapatır."""
     buffer = BytesIO()
     figure.savefig(buffer, format="png", dpi=150, bbox_inches="tight")
     plt.close(figure)

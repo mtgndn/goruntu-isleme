@@ -1,4 +1,3 @@
-"""Phase 1 sidebar bileşeni."""
 import streamlit as st
 
 

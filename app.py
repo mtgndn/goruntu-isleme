@@ -1,4 +1,3 @@
-"""PixelLab Phase 1 Streamlit uygulaması."""
 from __future__ import annotations
 
 import time
@@ -29,7 +28,6 @@ st.set_page_config(page_title="PixelLab", page_icon="▣", layout="wide", initia
 
 
 def load_css() -> None:
-    """Uygulama için premium görsel katmanı yükler."""
     css_path = Path(__file__).parent / "assets" / "styles.css"
     st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
 
@@ -56,13 +54,11 @@ def set_image(image: np.ndarray, filename: str) -> None:
 
 
 def save_undo_point(image: np.ndarray) -> None:
-    """Son görüntü durumunu sınırlı bir geri alma geçmişine ekler."""
     st.session_state.undo_stack.append(image.copy())
     st.session_state.undo_stack = st.session_state.undo_stack[-10:]
 
 
 def undo_last_operation() -> bool:
-    """Son işlemi geri alır; başarılı olup olmadığını döndürür."""
     if not st.session_state.undo_stack:
         return False
     st.session_state.processed_image = st.session_state.undo_stack.pop()
@@ -74,7 +70,6 @@ def undo_last_operation() -> bool:
 
 
 def reset_workspace() -> None:
-    """İşlenmiş görüntüyü ve işlem geçmişini orijinale döndürür."""
     st.session_state.processed_image = st.session_state.original_image.copy()
     st.session_state.operation_history = []
     st.session_state.undo_stack = []
@@ -91,7 +86,6 @@ def display_image(image: np.ndarray, caption: str) -> None:
 
 
 def render_result_download(image: np.ndarray, key_prefix: str) -> None:
-    """İşlenmiş görüntüyü PNG veya JPEG olarak dışa aktarır."""
     export_format = st.selectbox("Çıktı formatı", ["PNG", "JPEG"], key=f"{key_prefix}_format")
     export_image = image
     if export_image.dtype != np.uint8:
@@ -140,7 +134,6 @@ def apply_operation(operation: str, params: dict, image: np.ndarray) -> np.ndarr
 
 
 def render_morphology_workspace(image: np.ndarray) -> None:
-    """Phase 2 morfoloji kontrollerini ve altı sonuçlu karşılaştırmayı gösterir."""
     st.markdown("## Morfolojik İşlemler")
     st.caption("Şekillerin yapısını ve sınırlarını kernel tabanlı işlemlerle inceleyin.")
     operation_names = {
@@ -220,7 +213,6 @@ def render_morphology_workspace(image: np.ndarray) -> None:
 
 
 def render_noise_workspace(image: np.ndarray) -> None:
-    """Gürültü üretme, temizleme ve kalite metrikleri çalışma alanı."""
     st.markdown("## Gürültü Laboratuvarı")
     st.caption("Salt, pepper ve salt-pepper gürültülerini kontrollü olarak üretin ve morfolojik işlemlerle azaltın.")
     labels = {"Beyaz gürültü (Salt)": "salt", "Siyah gürültü (Pepper)": "pepper", "Tuz-biber gürültüsü": "salt_pepper"}
@@ -301,13 +293,11 @@ def render_noise_workspace(image: np.ndarray) -> None:
 
 
 def hex_to_rgb(value: str) -> tuple[int, int, int]:
-    """Streamlit renk seçicisinin HEX değerini RGB tuple'a çevirir."""
     value = value.lstrip("#")
     return tuple(int(value[index:index + 2], 16) for index in (0, 2, 4))
 
 
 def render_color_workspace(image: np.ndarray) -> None:
-    """RGB renk tespiti, değiştirme, selective color ve histogram alanı."""
     st.markdown("## Renk Analizi")
     st.caption("Exact Match ve toleranslı RGB maskeleme ile pikselleri analiz edin.")
     left, right = st.columns([1, 1], gap="large")

@@ -1,10 +1,3 @@
-"""PixelLab Phase 2 morfolojik görüntü işleme algoritmaları.
-
-Morfolojik işlemler gri tonlu veya eşiklenmiş binary görüntüler üzerinde
-çalışır. OpenCV görüntüleri BGR beklediği için burada yalnızca tek kanallı
-görüntü üretilir; RGB görüntüler önce gri tona çevrilir.
-"""
-
 from __future__ import annotations
 
 from io import BytesIO
@@ -18,7 +11,6 @@ ALLOWED_KERNEL_SIZES = (3, 5, 7, 9, 11)
 
 
 def validate_morphology_parameters(kernel_size: int = 5, iterations: int = 1) -> None:
-    """Kernel ve tekrar sayısını doğrular."""
     if kernel_size not in ALLOWED_KERNEL_SIZES:
         raise ValueError("Kernel boyutu 3, 5, 7, 9 veya 11 olmalıdır.")
     if not isinstance(iterations, (int, np.integer)) or not 1 <= iterations <= 10:
@@ -26,7 +18,6 @@ def validate_morphology_parameters(kernel_size: int = 5, iterations: int = 1) ->
 
 
 def create_kernel(kernel_size: int = 5) -> np.ndarray:
-    """Varsayılanı 5x5 olan uint8 kare kernel oluşturur."""
     validate_morphology_parameters(kernel_size, 1)
     return np.ones((kernel_size, kernel_size), dtype=np.uint8)
 
@@ -37,7 +28,6 @@ def prepare_morphology_input(
     threshold: int = 127,
     invert: bool = False,
 ) -> np.ndarray:
-    """Girdiyi gri tonlu veya binary morfoloji formatına dönüştürür."""
     if not isinstance(image, np.ndarray) or image.size == 0:
         raise ValueError("Görüntü boş veya geçersiz.")
     if image.ndim == 2:
@@ -83,32 +73,26 @@ def _run(
 
 
 def erosion(image: np.ndarray, kernel_size: int = 5, iterations: int = 1, mode: str = "grayscale", threshold: int = 127, invert: bool = False) -> np.ndarray:
-    """Beyaz ön planı küçültür (Erosion)."""
     return _run(image, "erosion", kernel_size, iterations, mode, threshold, invert)
 
 
 def dilation(image: np.ndarray, kernel_size: int = 5, iterations: int = 1, mode: str = "grayscale", threshold: int = 127, invert: bool = False) -> np.ndarray:
-    """Beyaz ön planı genişletir (Dilation)."""
     return _run(image, "dilation", kernel_size, iterations, mode, threshold, invert)
 
 
 def opening(image: np.ndarray, kernel_size: int = 5, iterations: int = 1, mode: str = "grayscale", threshold: int = 127, invert: bool = False) -> np.ndarray:
-    """Erosion ardından dilation uygulayarak küçük beyaz gürültüyü azaltır."""
     return _run(image, "opening", kernel_size, iterations, mode, threshold, invert)
 
 
 def closing(image: np.ndarray, kernel_size: int = 5, iterations: int = 1, mode: str = "grayscale", threshold: int = 127, invert: bool = False) -> np.ndarray:
-    """Dilation ardından erosion uygulayarak küçük siyah boşlukları doldurur."""
     return _run(image, "closing", kernel_size, iterations, mode, threshold, invert)
 
 
 def morphological_gradient(image: np.ndarray, kernel_size: int = 5, iterations: int = 1, mode: str = "grayscale", threshold: int = 127, invert: bool = False) -> np.ndarray:
-    """Dilation ve erosion arasındaki fark olan sınır görüntüsünü üretir."""
     return _run(image, "gradient", kernel_size, iterations, mode, threshold, invert)
 
 
 def morphology_results(image: np.ndarray, kernel_size: int = 5, iterations: int = 1, mode: str = "grayscale", threshold: int = 127, invert: bool = False) -> dict[str, np.ndarray]:
-    """Karşılaştırma için orijinal ve beş morfolojik sonucu döndürür."""
     original = prepare_morphology_input(image, mode, threshold, invert)
     return {
         "Original Image": original,
@@ -121,7 +105,6 @@ def morphology_results(image: np.ndarray, kernel_size: int = 5, iterations: int 
 
 
 def create_comparison_figure(results: dict[str, np.ndarray]) -> plt.Figure:
-    """Altı sonucu Matplotlib subplot düzeninde görselleştirir."""
     fig, axes = plt.subplots(2, 3, figsize=(12, 7))
     for axis, (title, result) in zip(axes.ravel(), results.items()):
         axis.imshow(result, cmap="gray", vmin=0, vmax=255)
@@ -132,7 +115,6 @@ def create_comparison_figure(results: dict[str, np.ndarray]) -> plt.Figure:
 
 
 def figure_to_png_bytes(figure: plt.Figure) -> bytes:
-    """Karşılaştırma figürünü indirilebilir PNG bytes verisine çevirir."""
     buffer = BytesIO()
     figure.savefig(buffer, format="png", dpi=150, bbox_inches="tight")
     plt.close(figure)

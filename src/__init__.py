@@ -1,1 +1,0 @@
-"""PixelLab görüntü işleme algoritmaları."""

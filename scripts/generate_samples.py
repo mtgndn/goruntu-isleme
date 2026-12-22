@@ -1,5 +1,3 @@
-"""PixelLab sentetik örneklerini assets/sample_images altına kaydeder."""
-
 from pathlib import Path
 import sys
 

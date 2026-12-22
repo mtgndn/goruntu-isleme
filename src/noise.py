@@ -1,5 +1,3 @@
-"""PixelLab Phase 3 gürültü üretme ve temizleme algoritmaları."""
-
 from __future__ import annotations
 
 import cv2
@@ -12,7 +10,6 @@ NOISE_TYPES = ("salt", "pepper", "salt_pepper")
 
 
 def validate_noise_density(density: float) -> None:
-    """Gürültü yoğunluğunu 0-30 yüzde aralığında doğrular."""
     if not 0 <= float(density) <= 0.30:
         raise ValueError("Gürültü yoğunluğu 0 ile 0.30 arasında olmalıdır.")
 
@@ -32,7 +29,6 @@ def _random_mask(shape: tuple[int, ...], density: float, seed: int | None) -> np
 
 
 def add_salt_noise(image: np.ndarray, density: float = 0.05, seed: int | None = None) -> np.ndarray:
-    """Seçilen pikselleri 255 yaparak beyaz (salt) gürültü ekler."""
     _validate_image(image)
     result = image.copy()
     mask = _random_mask(image.shape, density, seed)
@@ -41,7 +37,6 @@ def add_salt_noise(image: np.ndarray, density: float = 0.05, seed: int | None = 
 
 
 def add_pepper_noise(image: np.ndarray, density: float = 0.05, seed: int | None = None) -> np.ndarray:
-    """Seçilen pikselleri 0 yaparak siyah (pepper) gürültü ekler."""
     _validate_image(image)
     result = image.copy()
     mask = _random_mask(image.shape, density, seed)
@@ -50,7 +45,6 @@ def add_pepper_noise(image: np.ndarray, density: float = 0.05, seed: int | None 
 
 
 def add_salt_pepper_noise(image: np.ndarray, density: float = 0.05, seed: int | None = None) -> np.ndarray:
-    """Piksellerin yarısını 255, yarısını 0 yaparak karma gürültü ekler."""
     _validate_image(image)
     validate_noise_density(density)
     result = image.copy()
@@ -62,7 +56,6 @@ def add_salt_pepper_noise(image: np.ndarray, density: float = 0.05, seed: int | 
 
 
 def add_noise(image: np.ndarray, noise_type: str, density: float = 0.05, seed: int | None = None) -> np.ndarray:
-    """Belirtilen gürültü türünü uygular."""
     if noise_type == "salt":
         return add_salt_noise(image, density, seed)
     if noise_type == "pepper":
@@ -73,7 +66,6 @@ def add_noise(image: np.ndarray, noise_type: str, density: float = 0.05, seed: i
 
 
 def remove_noise(image: np.ndarray, noise_type: str, kernel_size: int = 5, iterations: int = 1, order: str = "opening_closing") -> np.ndarray:
-    """Morfolojik opening/closing ile impuls gürültüsünü azaltır."""
     _validate_image(image)
     if noise_type not in NOISE_TYPES:
         raise ValueError("Geçersiz gürültü türü.")

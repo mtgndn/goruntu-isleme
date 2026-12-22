@@ -1,5 +1,3 @@
-"""Görüntü yükleme, doğrulama ve örnek görüntü yardımcıları."""
-
 from __future__ import annotations
 
 from io import BytesIO
@@ -15,7 +13,6 @@ MAX_PIXELS = 25_000_000
 
 
 def decode_uploaded_image(data: bytes, filename: str) -> np.ndarray:
-    """Yüklenen veriyi doğrular ve RGB NumPy dizisi olarak bellekte açar."""
     suffix = Path(filename).suffix.lower().lstrip(".")
     if suffix not in ALLOWED_EXTENSIONS:
         raise ValueError("Desteklenen formatlar: JPG, JPEG, PNG, BMP ve WEBP.")
@@ -35,7 +32,6 @@ def decode_uploaded_image(data: bytes, filename: str) -> np.ndarray:
 
 
 def image_metadata(image: np.ndarray, filename: str = "Bilinmeyen") -> dict[str, object]:
-    """Arayüzde gösterilecek görüntü özelliklerini hesaplar."""
     if image.size == 0:
         raise ValueError("Görüntü boş olamaz.")
     channels = 1 if image.ndim == 2 else image.shape[2]
@@ -43,7 +39,6 @@ def image_metadata(image: np.ndarray, filename: str = "Bilinmeyen") -> dict[str,
 
 
 def sample_images() -> dict[str, np.ndarray]:
-    """Harici telifli dosya kullanmadan sentetik örnek görüntüler üretir."""
     h, w = 360, 640
     geometric = np.full((h, w, 3), (24, 30, 42), dtype=np.uint8)
     cv2.rectangle(geometric, (55, 55), (245, 270), (99, 102, 241), -1)
